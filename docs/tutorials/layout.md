@@ -38,20 +38,68 @@ pygt.genes(gtf, axes[3], region, transcripts="longest", label="Genes")
 
 ## Highlights and marks
 
-The axes use genomic coordinates, so matplotlib calls take bp positions directly:
+[`pygt.highlight`][pygenomic_tracks.highlight] shades one or more intervals across every
+track in a stack (spanning the gaps between tracks by default) with optional callout
+labels above the top track. Plain matplotlib calls like `axvline` and `annotate` work
+in bp coordinates too:
 
 ```python
 fig, axes = pygt.figure(region, heights=[1.2, 0.5, 0.9])
 pygt.signal(chec, axes[0], region, label="ChEC")
 pygt.intervals(peaks, axes[1], region, label="CREs")
 pygt.genes(gtf, axes[2], region, transcripts="longest", label="Genes")
-for ax in axes:
-    ax.axvspan(1_261_000, 1_274_000, color="gold", alpha=0.25, lw=0)
-axes[0].annotate("enhancer cluster", xy=(1_267_500, 30), xytext=(1_240_000, 45),
-                 fontsize=7, arrowprops={"arrowstyle": "-", "lw": 0.5})
+pygt.highlight(
+    axes,
+    [(1_260_500, 1_274_500), (1_317_500, 1_328_000)],
+    color=["#f39c12", "#3498db"],
+    label=["Enhancer cluster", "Strongest peak"],
+)
 ```
 
 ![Highlight](../images/layout-highlight.png)
+
+## Zooming from a locus into a sequence logo
+
+[`pygt.zoom_figure`][pygenomic_tracks.zoom_figure] creates a wide locus stack above a
+zoomed stack (with the wide x-axis along the top), and
+[`pygt.zoom_connect`][pygenomic_tracks.zoom_connect] draws the highlight band and zoom
+cone connecting them:
+
+```python
+hyp = pygt.example_attributions()
+actual = pygt.logo_table(
+    hyp[["A", "C", "G", "T"]].to_numpy().T, "chr2", 1_321_000, sequence="".join(hyp["ref"])
+)
+zoom = pygt.Region("chr2", 1_321_445, 1_321_555)
+
+fig, wide_axes, zoom_axes = pygt.zoom_figure(
+    region, zoom, wide_heights=[1.1, 0.45, 0.8], zoom_heights=[1.0, 0.28]
+)
+pygt.signal(chec, wide_axes[0], region, label="ChEC")
+pygt.intervals(peaks, wide_axes[1], region, color_by="cre", label_by="name", label="CREs")
+pygt.genes(gtf, wide_axes[2], region, transcripts="longest", label="Genes")
+pygt.logo(actual, zoom_axes[0], zoom, label="Actual attr.")
+pygt.sequence(hyp, zoom_axes[1], zoom, base="ref", label="Ref DNA")
+pygt.zoom_connect(wide_axes, zoom_axes, zoom, color="#c0392b", fill_color="#e74c3c", fill_alpha=0.14)
+```
+
+![Zoomed inset](../images/layout-zoom.png)
+
+## Scale bars and relative coordinates
+
+For publication panels without an x-axis, [`pygt.scalebar`][pygenomic_tracks.scalebar]
+adds a round-length scale bar and optionally hides the bottom axis across the stack.
+To label coordinates relative to a TSS or summit instead, pass `origin=` to
+[`pygt.format_genomic_axis`][pygenomic_tracks.format_genomic_axis]:
+
+```python
+fig, axes = pygt.figure(region, heights=[1.1, 0.8])
+pygt.signal(chec, axes[0], region, label="ChEC")
+pygt.genes(gtf, axes[1], region, transcripts="longest", label="Genes")
+pygt.scalebar(axes[0], region, loc="upper right", hide_axis=True)
+```
+
+![Scale bar](../images/layout-scalebar.png)
 
 ## Inside a larger figure
 

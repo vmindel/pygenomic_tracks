@@ -175,6 +175,7 @@ def signal(
         if not any(line.get_gid() == "pygt-baseline" for line in ax.lines):
             ax.axhline(0, color="0.6", linewidth=0.5, zorder=0, gid="pygt-baseline")
 
+    ax._pygt_track = "signal"
     finish_track(ax, region, label)
     existing_range = [t for t in ax.texts if t.get_gid() == "pygt-range"]
     if range_label:

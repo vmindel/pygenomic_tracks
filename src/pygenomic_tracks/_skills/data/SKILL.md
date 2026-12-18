@@ -22,7 +22,7 @@ and silent failures. Read the file for the task before writing code.
 | **interval & link tracks**: `pygt.intervals` for peaks/CREs/motifs; `pygt.links` for arches/loops/BEDPE | `references/intervals.md` |
 | **sequence logos & base strips**: `pygt.logo`, `pygt.logo_table`, `pygt.sequence` | `references/logo.md` |
 | **gene models and annotations**: `pygt.genes` (`all`/`longest`/`collapse`), `pygt.annotation`, `pygt.gene_region`, cache, offline nodes | `references/genes-annotations.md` |
-| **figure layout**: `pygt.figure`, `pygt.scalebar`, relative `origin=`, heights, own axes, highlights, several loci, saving PDF/PNG | `references/layout-figures.md` |
+| **figure layout**: `pygt.figure`, `pygt.zoom_figure`, `pygt.zoom_connect`, `pygt.highlight`, `pygt.mark_variants`, `pygt.shared_ylim`, `pygt.scalebar`, relative `origin=`, saving PDF/PNG | `references/layout-figures.md` |
 | **pymisha workflows**: `gextract` → signal, `gscreen` → intervals, 2D intervals → links, `gseq_extract` → sequence | `references/pymisha.md` |
 | "**why is my track empty / wrong?**": check a table against a region | `scripts/check_table.py` |
 

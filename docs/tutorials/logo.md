@@ -83,6 +83,50 @@ pygt.logo(actual.assign(C=actual.C * 0.5), axes[1], zoom, ylim=(-0.2, 1.5), labe
 
 ![Shared scale](../images/logo-ylim.png)
 
+## Reference sequence strip
+
+[`pygt.sequence`][pygenomic_tracks.sequence] draws a compact coloured strip of bases
+right beneath a zoomed-in logo or signal track. It accepts either a 1-bp DataFrame
+(`base="ref"`) or a plain string/array (e.g. from `pymisha.gseq_extract`):
+
+```python
+tight = pygt.Region("chr2", 1_321_455, 1_321_510)
+fig, axes = pygt.figure(tight, heights=[1.1, 0.25], hspace=0.08)
+pygt.logo(actual, axes[0], tight, label="actual")
+pygt.sequence(hyp, axes[1], tight, base="ref", label="ref")
+```
+
+![Logo with sequence strip](../images/logo-sequence.png)
+
+When zoomed out so bases are narrower than `min_letter_px` (5 px by default), letters
+are omitted and only the coloured base tiles are drawn.
+
+## Marking variants and edits
+
+[`pygt.mark_variants`][pygenomic_tracks.mark_variants] highlights SNPs or multi-base
+edits across a stack of logo and sequence tracks in one call: shaded columns with dotted
+borders on logo tracks, crisp frames around edited tiles on sequence tracks, and callout
+labels above the top track:
+
+```python
+mut_seq = list(hyp["ref"])
+mut_scores = hyp[["A", "C", "G", "T"]].to_numpy().copy()
+mut_seq[463] = "A"
+mut_scores[461:468] *= 0.15
+mut_scores[463, 0] = -0.25
+mut_act = pygt.logo_table(mut_scores, "chr2", 1_321_000, sequence="".join(mut_seq))
+
+fig, axes = pygt.figure(tight, heights=[1.0, 0.24, 1.0, 0.24], hspace=0.14)
+pygt.logo(actual, axes[0], tight, label="WT")
+pygt.sequence(hyp, axes[1], tight, base="ref", label="WT ref")
+pygt.logo(mut_act, axes[2], tight, label="Mut")
+pygt.sequence("".join(mut_seq), axes[3], tight, start=1_321_000, label="Mut seq")
+pygt.shared_ylim(axes[0], axes[2])
+pygt.mark_variants(axes, [(1_321_463, "SNP C>A")])
+```
+
+![Variant marking](../images/logo-variants.png)
+
 ## Colours and other alphabets
 
 `colors=` overrides letters by name. Nucleotides default to green, blue, orange and

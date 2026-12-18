@@ -42,7 +42,7 @@ almost no context until it's used.
 | `references/intervals.md` | default colour, `color_by` (categorical vs numeric), motif hits, labels, strand, `pygt.links` |
 | `references/logo.md` | sequence logos (`pygt.logo`, `pygt.logo_table`), `pygt.sequence` base strips |
 | `references/genes-annotations.md` | `genes` (`all`/`longest`/`collapse`), genome names, cache, offline clusters, own GTFs |
-| `references/layout-figures.md` | `figure`, own axes, `scalebar`, relative `origin`, highlights, several loci, saving PDFs |
+| `references/layout-figures.md` | `figure`, `zoom_figure`, `zoom_connect`, `highlight`, `mark_variants`, `shared_ylim`, `scalebar`, relative `origin`, saving PDFs |
 | `references/pymisha.md` | `gextract` → signal, `gscreen` → intervals, 2D intervals → links, `gseq_extract` → sequence |
 | `scripts/check_table.py` | checks a table against a region: columns, chromosome names, rows in window, coordinate sanity |
 

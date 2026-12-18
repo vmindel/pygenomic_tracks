@@ -40,10 +40,11 @@ pygt.signal(df, ax, region, value="signal", cols=("chrom", "start", "end"),
   ratios) get a range that spans 0 and a thin zero line (`baseline=True`);
   pass `neg_color=` to colour negative values separately, or `flip=True`
   for a downward-pointing minus-strand track.
-- To compare tracks on separate axes, pass the same `ylim`: either a single
-  ymax (`ylim=60`) or `(ymin, ymax)`. Without it, each track scales to its
-  own maximum and visual heights are not comparable. This is the commonest
-  misleading figure.
+- To compare tracks on separate axes, pass the same `ylim` (`ylim=60` or
+  `(ymin, ymax)`), or call `pygt.shared_ylim(axes[:2])` afterwards to
+  rescale already-drawn tracks together and update their `[min - max]`
+  labels (preserving `flip=True`). Without this, each track scales to its
+  own maximum and visual heights are not comparable.
 - `range_label=True` (default) hides the y-axis and prints `[0 - 59.2]`
   top-left, as in IGV. `range_label=False` keeps a two-tick y-axis.
 

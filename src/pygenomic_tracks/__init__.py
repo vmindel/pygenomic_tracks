@@ -21,13 +21,22 @@ from .datasets import (
 from .genes import genes
 from .intervals import intervals
 from .io import from_bigwig, read_bed, read_gtf
-from .layout import figure, format_genomic_axis, scalebar
+from .layout import (
+    figure,
+    format_genomic_axis,
+    highlight,
+    mark_variants,
+    scalebar,
+    shared_ylim,
+    zoom_connect,
+    zoom_figure,
+)
 from .links import links
 from .logo import logo, logo_table
 from .sequence import sequence
 from .signal import signal
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 __all__ = [
     "Region",
@@ -50,15 +59,20 @@ __all__ = [
     "gene_region",
     "genes",
     "geometry",
+    "highlight",
     "intervals",
     "links",
     "logo",
     "logo_table",
+    "mark_variants",
     "pack_rows",
     "read_bed",
     "read_gtf",
     "scalebar",
     "select",
     "sequence",
+    "shared_ylim",
     "signal",
+    "zoom_connect",
+    "zoom_figure",
 ]

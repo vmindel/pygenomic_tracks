@@ -129,6 +129,7 @@ def sequence(
                     )
 
     ax.set_ylim(0.0, 1.0)
+    ax._pygt_track = "sequence"
     finish_track(ax, region, label)
     hide_y(ax)
     return ax

@@ -389,3 +389,25 @@ def test_signal_after_clear_resets_range(ax):
     ax.clear()
     pygt.signal(pygt.example_signal("control"), ax, region)
     assert ax.get_ylim()[1] < 20
+
+
+def test_shared_ylim_rescales_and_updates_range_labels():
+    region = pygt.example_region()
+    fig, axes = pygt.figure(region, heights=[1, 1, 1])
+    pygt.signal(pygt.example_signal("chec"), axes[0], region)
+    pygt.signal(pygt.example_signal("control"), axes[1], region)
+    pygt.signal(pygt.example_signal("control"), axes[2], region, flip=True)
+    lo, hi = pygt.shared_ylim(axes)
+    assert lo == 0.0 and hi > 50
+    assert axes[0].get_ylim() == (lo, hi)
+    assert axes[1].get_ylim() == (lo, hi)
+    assert axes[2].get_ylim() == (hi, lo)  # flipped orientation preserved
+    for a in axes:
+        lbl = next(t for t in a.texts if t.get_gid() == "pygt-range")
+        assert lbl.get_text() == f"[{lo:.3g} - {hi:.3g}]"
+    # symmetric mode + positional args
+    s_lo, s_hi = pygt.shared_ylim(axes[0], axes[1], symmetric=True)
+    assert s_lo == -s_hi and s_hi == hi
+    plt.close(fig)
+    with pytest.raises(ValueError):
+        pygt.shared_ylim()

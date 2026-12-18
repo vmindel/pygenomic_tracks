@@ -35,17 +35,21 @@ rows), `gene_name` (label) and `strand`. Each can be renamed with an argument.
 ## Isoforms
 
 ```python
-fig, axes = pygt.figure(region, heights=[1.3, 0.7])
+fig, axes = pygt.figure(region, heights=[1.3, 0.7, 0.7])
 pygt.genes(gtf, axes[0], region, label="all")
 pygt.genes(gtf, axes[1], region, transcripts="longest", color="navy", label="longest")
+pygt.genes(gtf, axes[2], region, transcripts="collapse",
+           highlight={"Gata2": "#c0392b"}, label="collapse")
 ```
 
 ![Isoforms](../images/genes-isoforms.png)
 
-`transcripts="longest"` keeps one transcript per gene name. For RefSeq or GENCODE loci
-with many isoforms it is usually what you want. Non-coding transcripts (Lnc-Gata2) have
-no CDS rows and are drawn at full height. In coding transcripts the UTRs are drawn at
-`utr_ratio` (0.5) of the CDS height.
+`transcripts="longest"` keeps one transcript per gene name (breaking equal-span ties by
+CDS and exon length). `transcripts="collapse"` merges all exons and CDS of each gene
+into one meta-transcript, and `highlight=` colours genes of interest while leaving
+neighbours in `color`. Non-coding transcripts (Lnc-Gata2) have no CDS rows and are drawn
+at full height; in coding transcripts the UTRs are drawn at `utr_ratio` (0.5) of the CDS
+height.
 
 ## Finding a region by gene
 

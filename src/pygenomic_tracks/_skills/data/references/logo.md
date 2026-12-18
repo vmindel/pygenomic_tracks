@@ -50,12 +50,18 @@ pygt.sequence(seq, ax, region, start=None, base="base", ...)
   compare hypothetical and actual tracks by height without one.
 - `range_label=True` prints `[min - max]` top-left and hides the y-axis.
 
-## Reference sequence strip (`pygt.sequence`)
+## Reference sequence strip (`pygt.sequence`) and variant marks (`pygt.mark_variants`)
 
-Draws coloured nucleotide (or residue) tiles along a zoomed-in window, with
-centred letters when one base spans at least `min_letter_px` pixels (5 by
-default). Accepts a string/array (e.g. `pm.gseq_extract(scope)`) starting at
-`start=` (defaults to `region.start`) or a 1-bp DataFrame with `base="ref"`.
+- `pygt.sequence` draws coloured nucleotide (or residue) tiles along a zoomed-in
+  window, with centred letters when one base spans at least `min_letter_px`
+  pixels (5 by default). Accepts a string/array (e.g. `pm.gseq_extract(scope)`)
+  starting at `start=` (defaults to `region.start`) or a 1-bp DataFrame with
+  `base="ref"`.
+- `pygt.mark_variants(axes, [(pos, "C>A"), (s, e, "edit")])` highlights edited
+  positions across a stack of `logo` and `sequence` axes in one call (shaded
+  columns + dotted borders on logos, black tile frames on sequence strips,
+  callout labels above `axes[0]`). Also accepts a DataFrame with `start, end`
+  or `pos`.
 
 ## Geometry
 

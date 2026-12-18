@@ -37,6 +37,24 @@ pygt.genes("mm10", ax_genes, region)
   label to you: call `pygt.format_genomic_axis(bottom_ax, region)` (pass
   `origin=tss` for signed relative coordinates, or `pygt.scalebar(ax, region,
   hide_axis=True)` for a publication scale bar).
+- Call `pygt.shared_ylim(ax1, ax2, ...)` (or `pygt.shared_ylim(axes[:3],
+  symmetric=True)`) after drawing signal or logo tracks to put them on one
+  y-scale and update their `[min - max]` labels automatically.
+
+## Highlights, zoom cones and variant marks
+
+```python
+# Seamless shaded bands across all tracks (accepts tuples, Regions or a DataFrame)
+pygt.highlight(axes, [(1_260_500, 1_274_500)], color="gold", label="Enhancer")
+
+# Wide locus stacked above a zoomed logo + sequence strip with a connecting zoom cone
+fig, wide_axes, zoom_axes = pygt.zoom_figure(wide, zoom, [1.1, 0.8], [1.0, 0.25])
+# ... draw tracks on wide_axes and zoom_axes ...
+pygt.zoom_connect(wide_axes, zoom_axes, zoom)
+
+# Highlight SNPs or multi-bp edits across logo + sequence stacks (auto-styled per track)
+pygt.mark_variants(axes, [(1_321_463, "SNP C>A"), (1_321_498, 1_321_500, "CT>AG")])
+```
 
 ## Annotating
 

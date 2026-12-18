@@ -112,6 +112,28 @@ pygt.intervals(hits, axes[0], zoom, color_by="motif", palette=motif_colours,
 
 ![Strand](../images/intervals-strand.png)
 
+## Links and loops
+
+[`pygt.links`][pygenomic_tracks.links] draws paired intra-chromosomal intervals
+(enhancer–promoter links, CTCF loops, BEDPE, `pymisha` 2D intervals) as smooth Bézier
+arches:
+
+```python
+loops = pygt.example_links()
+link_colours = {"E-P": "#e67e22", "CTCF": "#2c7fb8"}
+
+fig, axes = pygt.figure(region, heights=[0.9, 0.5])
+pygt.links(loops, axes[0], region, color_by="kind", palette=link_colours,
+           linewidth=1.5, legend=True, label="Links")
+pygt.intervals(peaks, axes[1], region, color_by="cre", palette=cre_colours,
+               label_by="name", label="CREs")
+```
+
+![Links](../images/intervals-links.png)
+
+Pass `flip=True` to hang arches downward (e.g. underneath a gene or signal track), or
+`mode="both"` to keep only links with both anchors inside the window.
+
 ## From pymisha
 
 ```py

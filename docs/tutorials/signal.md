@@ -83,7 +83,13 @@ pygt.signal(control, axes[4], region, color="0.4", ylim=60, label="control (ylim
 ![Shared scale](../images/signal-scale.png)
 
 Pass the same `ylim` (a single maximum, or `(min, max)`) to every track you want
-compared.
+compared, or call [`pygt.shared_ylim`][pygenomic_tracks.shared_ylim] afterwards to
+rescale several already-drawn axes to their common range (and update their
+`[min - max]` labels automatically):
+
+```py
+pygt.shared_ylim(axes[0], axes[1])
+```
 
 ## Overlays
 
@@ -101,23 +107,35 @@ pygt.signal(control, axes[0], region, color="0.2", fill=False, name="free MNase"
 Draw the bigger signal first, or draw the second as an outline (`fill=False`), so that
 neither hides the other.
 
-## Negative values
+## Negative values and mirrored tracks
 
-Ratios and differences are signed. The y-range then spans zero, and the fill is drawn
-from zero:
+Ratios and differences are signed. The y-range then spans zero, a thin baseline is drawn
+at zero (`baseline=True`), and `neg_color=` colours values below zero separately:
 
 ```python
 ratio = chec.assign(signal=np.log2((chec.signal + 1) / (control.signal + 1)))
 fig, axes = pygt.figure(region, heights=[1.2])
-pygt.signal(ratio, axes[0], region, color="purple", agg="mean", range_label=False,
-            label="log2 ChEC/ctrl")
-axes[0].axhline(0, color="0.5", lw=0.5)
+pygt.signal(ratio, axes[0], region, color="#c0392b", neg_color="#2c7fb8", agg="mean",
+            range_label=False, label="log2 ChEC/ctrl")
 ```
 
 ![Ratio](../images/signal-ratio.png)
 
 `range_label=False` keeps a conventional y-axis instead of the `[min - max]` label.
 Here `agg="mean"` is used because the maximum of a ratio is dominated by noise.
+
+For stranded or paired tracks (e.g. `+` vs `-` strand cuts, or observed vs control),
+`flip=True` inverts the y-axis so peaks hang downward, and `pygt.shared_ylim` puts both
+tracks on one scale while keeping the flipped orientation:
+
+```python
+fig, axes = pygt.figure(region, heights=[1, 1], hspace=0.04)
+pygt.signal(chec, axes[0], region, color="#2c7fb8", label="+ strand")
+pygt.signal(control, axes[1], region, color="#c0392b", flip=True, label="- strand")
+pygt.shared_ylim(axes)
+```
+
+![Mirrored tracks](../images/signal-mirror.png)
 
 ## Other sources
 
