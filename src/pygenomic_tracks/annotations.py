@@ -25,12 +25,13 @@ from typing import Dict, Optional, Sequence, Tuple, Union
 
 import pandas as pd
 
-from ._coords import Region
+from ._coords import DEFAULT_COLS, Region, check_columns
 from .io import read_gtf
 
 UCSC_URL = "https://hgdownload.soe.ucsc.edu/goldenPath/{genome}/bigZips/genes/{genome}.{track}.gtf.gz"
 DEFAULT_TRACKS: Tuple[str, ...] = ("ncbiRefSeq", "refGene", "ensGene", "knownGene")
 COLUMNS = ["chrom", "start", "end", "strand", "feature", "transcript_id", "gene_id", "gene_name"]
+_PANDAS_MAJOR = pd.__version__.split(".", 1)[0]
 
 _memory: Dict[Tuple[str, float], pd.DataFrame] = {}
 
@@ -87,7 +88,7 @@ def _gtf_path(genome: str, track: str) -> Path:
 
 
 def _table_path(genome: str, track: str) -> Path:
-    return cache_dir() / genome / f"{genome}.{track}.pkl"
+    return cache_dir() / genome / f"{genome}.{track}.pd{_PANDAS_MAJOR}.pkl"
 
 
 def _cached_track(genome: str, tracks: Sequence[str]) -> Optional[str]:
@@ -154,14 +155,25 @@ def download(genome: str, track: Optional[str] = None, force: bool = False) -> P
 
 
 def _load_table(path: Path, gtf: Path) -> pd.DataFrame:
+    if path.exists():
+        try:
+            with open(path, "rb") as fh:
+                return pickle.load(fh)
+        except Exception:
+            pass
+    # Missing or incompatible pickle (e.g. written by another pandas version):
+    # rebuild from the raw GTF, and save back if the cache is writable.
+    df = _prepare(gtf)
     try:
-        with open(path, "rb") as fh:
-            return pickle.load(fh)
-    except Exception:
-        # A pickle from another pandas version may not load; rebuild from the raw GTF.
-        df = _prepare(gtf)
         _atomic_write(path, lambda fh: pickle.dump(df, fh, protocol=pickle.HIGHEST_PROTOCOL))
-        return df
+    except OSError:
+        pass
+    return df
+
+
+def _is_primary_chrom(chrom: str) -> bool:
+    """True for primary assembly chromosomes; False for alt/fix/random/unplaced contigs."""
+    return "_" not in chrom and not chrom.startswith(("GL", "KI", "JH", "Un"))
 
 
 def annotation(
@@ -174,8 +186,9 @@ def annotation(
     Parameters
     ----------
     source : str, path or pandas.DataFrame
-        A UCSC assembly name (downloaded and cached on first use), a GTF
-        path (parsed, kept in memory), or a DataFrame (returned unchanged).
+        A UCSC assembly name (downloaded and cached on first use), a GTF,
+        parquet or pickle path (parsed/loaded, kept in memory), or a
+        DataFrame (returned unchanged).
     track : str, optional
         UCSC gene track; see :func:`download`.
     download_missing : bool
@@ -197,6 +210,11 @@ def annotation(
     if isinstance(source, pd.DataFrame):
         return source
     path = Path(source).expanduser()
+    if path.suffix in (".parquet", ".pkl", ".pickle"):
+        key = (str(path.resolve()), path.stat().st_mtime)
+        if key not in _memory:
+            _memory[key] = pd.read_parquet(path) if path.suffix == ".parquet" else pd.read_pickle(path)
+        return _memory[key]
     if path.suffix in (".gtf", ".gz") or path.is_file():
         key = (str(path.resolve()), path.stat().st_mtime)
         if key not in _memory:
@@ -206,7 +224,7 @@ def annotation(
     genome = str(source)
     tracks = (track,) if track else DEFAULT_TRACKS
     found = _cached_track(genome, tracks)
-    if found is None or not _table_path(genome, found).exists():
+    if found is None:
         if not download_missing:
             raise FileNotFoundError(
                 f"{genome!r} is not in {cache_dir()}; run "
@@ -215,9 +233,15 @@ def annotation(
         download(genome, track)
         found = _cached_track(genome, tracks)
     table = _table_path(genome, found)
-    key = (str(table), table.stat().st_mtime)
+    gtf = _gtf_path(genome, found)
+    probe = table if table.exists() else gtf
+    key = (str(table), probe.stat().st_mtime)
     if key not in _memory:
-        _memory[key] = _load_table(table, _gtf_path(genome, found))
+        df = _load_table(table, gtf)
+        # Re-read mtime after _load_table in case the pickle was rebuilt on disk.
+        after = table if table.exists() else gtf
+        _memory[(str(table), after.stat().st_mtime)] = df
+        return df
     return _memory[key]
 
 
@@ -226,6 +250,8 @@ def gene_region(
     gene: str,
     flank: int = 0,
     track: Optional[str] = None,
+    download_missing: bool = True,
+    cols: Sequence[str] = DEFAULT_COLS,
 ) -> Region:
     """Region spanning all transcripts of a gene, plus flanks.
 
@@ -234,12 +260,15 @@ def gene_region(
     source : str, path or pandas.DataFrame
         As for :func:`annotation`.
     gene : str
-        Gene name or gene id. Exact match first, then case-insensitive on
-        gene names.
+        Gene name or gene id. Exact match first, then case-insensitive.
     flank : int
-        bp added on each side.
+        bp added on each side (must be >= 0).
     track : str, optional
         UCSC gene track; see :func:`download`.
+    download_missing : bool
+        If ``False``, raise instead of downloading an uncached genome.
+    cols : tuple of str
+        Names of the chrom, start and end columns.
 
     Returns
     -------
@@ -248,20 +277,42 @@ def gene_region(
     Raises
     ------
     KeyError
-        If the gene is not found.
+        If the gene (or required columns) is not found.
+    ValueError
+        If ``flank`` is negative.
     """
-    df = annotation(source, track=track)
-    hits = df[(df["gene_name"] == gene) | (df["gene_id"] == gene)]
+    flank = int(flank)
+    if flank < 0:
+        raise ValueError(f"flank must be >= 0, got {flank}")
+    df = annotation(source, track=track, download_missing=download_missing)
+    c, s, e = cols
+    check_columns(df, cols)
+    id_cols = [col for col in ("gene_name", "gene_id") if col in df.columns]
+    if not id_cols:
+        raise KeyError(
+            f"DataFrame needs 'gene_name' or 'gene_id' column; has {list(df.columns)}"
+        )
+
+    mask = pd.Series(False, index=df.index)
+    for col in id_cols:
+        mask = mask | (df[col] == gene).fillna(False)
+    hits = df.loc[mask]
     if hits.empty:
-        hits = df[df["gene_name"].str.lower() == gene.lower()]
+        lower = gene.lower()
+        mask = pd.Series(False, index=df.index)
+        for col in id_cols:
+            mask = mask | (df[col].notna() & (df[col].astype(str).str.lower() == lower))
+        hits = df.loc[mask]
     if hits.empty:
         raise KeyError(f"gene {gene!r} not found")
-    chroms = hits["chrom"].astype(str).value_counts()
-    if len(chroms) > 1:
-        warnings.warn(f"{gene} is on {list(chroms.index)}; using {chroms.index[0]}")
-    hits = hits[hits["chrom"].astype(str) == chroms.index[0]]
-    return Region(chroms.index[0], max(0, int(hits["start"].min()) - flank),
-                  int(hits["end"].max()) + flank)
+
+    counts = hits[c].astype(str).value_counts()
+    ranked = sorted(counts.items(), key=lambda kv: (_is_primary_chrom(kv[0]), kv[1]), reverse=True)
+    chosen = ranked[0][0]
+    if len(ranked) > 1:
+        warnings.warn(f"{gene} is on {[k for k, _ in ranked]}; using {chosen}")
+    hits = hits[hits[c].astype(str) == chosen]
+    return Region(chosen, max(0, int(hits[s].min()) - flank), int(hits[e].max()) + flank)
 
 
 def cached() -> pd.DataFrame:
@@ -269,7 +320,15 @@ def cached() -> pd.DataFrame:
     rows = []
     root = cache_dir()
     for p in sorted(root.glob("*/*.gtf.gz")):
-        genome, track = p.name[: -len(".gtf.gz")].split(".", 1)
+        genome = p.parent.name
+        stem = p.name[: -len(".gtf.gz")]
+        prefix = genome + "."
+        if stem.startswith(prefix):
+            track = stem[len(prefix) :]
+        elif "." in stem:
+            genome, track = stem.rsplit(".", 1)
+        else:
+            track = stem
         table = _table_path(genome, track)
         rows.append({"genome": genome, "track": track, "prepared": table.exists(),
                      "size_mb": round(p.stat().st_size / 1e6, 1)})

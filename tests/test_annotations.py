@@ -36,7 +36,7 @@ def ucsc(tmp_path, monkeypatch):
 
 def test_download_falls_back_to_available_track(ucsc):
     table = pygt.download("tg1")
-    assert table.name == "tg1.refGene.pkl"
+    assert table.name.startswith("tg1.refGene.pd") and table.suffix == ".pkl"
     assert (ucsc / "cache" / "tg1" / "tg1.refGene.gtf.gz").exists()
 
 
@@ -68,22 +68,55 @@ def test_gene_region(ucsc):
 
 def test_genes_accepts_genome_name(ucsc):
     fig, ax = plt.subplots()
-    pygt.genes("tg1", ax, pygt.gene_region("tg1", "Myc", flank=1000))
+    pygt.genes("tg1", ax, pygt.gene_region("tg1", "Myc", flank=1000), track="refGene")
     assert [t.get_text() for t in ax.texts] == ["Myc"]
     plt.close(fig)
 
 
-def test_corrupt_table_is_rebuilt(ucsc):
+def test_corrupt_table_is_rebuilt_and_cached_in_memory(ucsc):
     table = pygt.download("tg1")
     table.write_bytes(b"not a pickle")
     annotations._memory.clear()
-    assert len(pygt.annotation("tg1")) == 5
+    df1 = pygt.annotation("tg1")
+    assert len(df1) == 5
+    # Rebuilt pickle's new mtime is stored in _memory, so second call returns the same object
+    assert pygt.annotation("tg1") is df1
 
 
-def test_annotation_from_gtf_path(tmp_path):
+def test_offline_with_raw_gtf_and_readonly_cache(ucsc, monkeypatch):
+    table = pygt.download("tg1")
+    table.unlink()
+    annotations._memory.clear()
+    # Even if cache is read-only and download_missing=False, local .gtf.gz still loads
+    def fail_write(*args, **kwargs):
+        raise PermissionError("read-only cache")
+    monkeypatch.setattr(annotations, "_atomic_write", fail_write)
+    df = pygt.annotation("tg1", download_missing=False)
+    assert len(df) == 5
+
+
+def test_gene_region_custom_df_and_primary_chrom_preference():
+    import pandas as pd
+
+    df = pd.DataFrame({
+        "chrom": ["chr6_GL000255v2_alt", "chr6_GL000255v2_alt", "chr6_GL000255v2_alt", "chr6"],
+        "start": [100, 200, 300, 1000],
+        "end": [150, 250, 350, 2000],
+        "gene_name": ["HLA-A"] * 4,
+    })
+    with pytest.warns(UserWarning, match="chr6"):
+        reg = pygt.gene_region(df, "HLA-A")
+    assert reg == pygt.Region("chr6", 1000, 2000)
+
+
+def test_annotation_from_gtf_and_pickle_path(tmp_path):
     p = tmp_path / "x.gtf"
     p.write_text(GTF)
-    assert len(pygt.annotation(p)) == 5
+    df = pygt.annotation(p)
+    assert len(df) == 5
+    pkl = tmp_path / "x.pkl"
+    df.to_pickle(pkl)
+    assert len(pygt.annotation(pkl)) == 5
 
 
 def test_cli(ucsc, capsys):

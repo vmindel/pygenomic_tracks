@@ -2,8 +2,9 @@
 
 ```python
 pygt.signal(df, ax, region, value="signal", cols=("chrom", "start", "end"),
-            n_bins="auto", agg="max", color="C0", fill=True, alpha=1.0,
-            linewidth=0.8, ylim=None, range_label=True, name=None, label=None)
+            n_bins="auto", agg="max", color="C0", neg_color=None, fill=True,
+            alpha=1.0, linewidth=0.8, baseline=True, flip=False, ylim=None,
+            range_label=True, name=None, label=None)
 ```
 
 ## Drawing model
@@ -36,7 +37,9 @@ pygt.signal(df, ax, region, value="signal", cols=("chrom", "start", "end"),
 
 - Default range: `[min(0, data), max(0, data)]` over **every signal already
   drawn on this ax**, so overlays share a scale. Negative values (log2
-  ratios) get a range that spans 0.
+  ratios) get a range that spans 0 and a thin zero line (`baseline=True`);
+  pass `neg_color=` to colour negative values separately, or `flip=True`
+  for a downward-pointing minus-strand track.
 - To compare tracks on separate axes, pass the same `ylim`: either a single
   ymax (`ylim=60`) or `(ymin, ymax)`. Without it, each track scales to its
   own maximum and visual heights are not comparable. This is the commonest

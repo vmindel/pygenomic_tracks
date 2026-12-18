@@ -9,6 +9,9 @@ whatever value columns the track uses:
 |---|---|---|
 | `pygt.signal` | `chrom, start, end` + numeric `value=` column | — |
 | `pygt.intervals` | `chrom, start, end` | `color_by=`, `label_by=`, `strand=` |
+| `pygt.links` | `chrom1, start1, end1, chrom2, start2, end2` | `color_by=`, `height_by=` |
+| `pygt.sequence` | string/array or `chrom, start, end` + `base=` | — |
+| `pygt.logo` | `chrom, start, end` + one numeric col per letter in `bases=` | — |
 | `pygt.genes` | `chrom, start, end, feature, transcript_id` | `gene_name`, `strand` |
 
 - Other columns (pymisha's `intervalID`, BED `score`, ...) are ignored.
@@ -39,9 +42,9 @@ whatever value columns the track uses:
 - Matching is exact string equality on `chrom`. Numeric chrom columns are
   compared as strings.
 - **Silent failure:** a region on a chromosome the table does not have
-  draws an empty track with no error. The one exception: when no row matches,
-  the `chr`-toggled name is tried (`chr2` ↔ `2`, `chrX` ↔ `X`). Other
-  mismatches still fail silently: `chrM` vs `MT`, Ensembl vs UCSC scaffold
+  draws an empty track with no error. When no row matches, the `chr`-toggled
+  name (`chr2` ↔ `2`, `chrX` ↔ `X`) and mitochondrial aliases (`chrM` ↔ `MT`)
+  are tried. Other mismatches still fail silently: Ensembl vs UCSC scaffold
   names, yeast `chrI` vs `chr1`.
 - Check with `df.chrom.unique()` or `scripts/check_table.py`.
 
@@ -56,12 +59,12 @@ gtf = pygt.read_gtf("genes.gtf.gz")              # exon + CDS rows, 0-based
 
 - `pygt.read_bed` names columns by BED position. A bedGraph read without
   `names=` gets its value column called `name`, so pass `names=`.
-- `pygt.read_bed` does not skip `track`/`browser` header lines; strip them
-  first or pass `skiprows=`.
-- `pygt.from_bigwig` returns only the stored intervals in the window, at
-  their native resolution, so a 1 bp bigWig over 1 Mb is 10^6 rows.
-  `pygt.signal` bins it to about one bin per pixel, which is fine;
-  reading it is the slow part.
+- `pygt.read_bed` skips leading `#` comments and UCSC `track`/`browser`
+  header lines automatically without truncating `#` inside field values.
+- `pygt.from_bigwig` matches `chr` prefixes, clamps `region.end` to the
+  chromosome length, and accepts `n_bins=800, agg="max"` to use pyBigWig's
+  C-level zoom pyramids (milliseconds over Mb windows instead of pulling 10^6
+  raw intervals).
 - Any DataFrame works: pymisha output, `pd.read_parquet`, moodspy
   positions, pyranges after `.df` and renaming
   (`Chromosome/Start/End` → pass `cols=("Chromosome", "Start", "End")`).

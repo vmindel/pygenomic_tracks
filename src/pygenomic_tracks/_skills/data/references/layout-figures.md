@@ -33,8 +33,10 @@ pygt.signal(chec, ax_sig, region)
 pygt.genes("mm10", ax_genes, region)
 ```
 
-A standalone (non-shared) axes labels its own x-axis. Shared axes leave the
-label to you: call `pygt.format_genomic_axis(bottom_ax, region)`.
+- A standalone (non-shared) axes labels its own x-axis. Shared axes leave the
+  label to you: call `pygt.format_genomic_axis(bottom_ax, region)` (pass
+  `origin=tss` for signed relative coordinates, or `pygt.scalebar(ax, region,
+  hide_axis=True)` for a publication scale bar).
 
 ## Annotating
 
@@ -56,6 +58,7 @@ fig, axes = plt.subplots(2, 2, figsize=(10, 3), sharex="col")
 for col, reg in enumerate([r1, r2]):
     pygt.signal(chec, axes[0, col], reg, ylim=60)     # same ylim across loci
     pygt.genes("hg38", axes[1, col], reg, transcripts="longest")
+    pygt.format_genomic_axis(axes[1, col], reg)
 ```
 
 ## Saving

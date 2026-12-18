@@ -145,3 +145,38 @@ def test_logo_protein_letters(ax):
 def test_logo_empty_region(ax):
     pygt.logo(table([[1.0, 0, 0, 0]]), ax, ("chr1", 0, 50))
     assert not ax.patches and ax.get_ylim() == (0, 1)
+
+
+def test_logo_edge_cases(ax):
+    # (1, 4) and (4, 1) per-position scores with 4-bp sequence (L == len(bases))
+    t1 = pygt.logo_table(np.array([[1.0, 2.0, 3.0, 4.0]]), "chr1", 0, sequence="ACGT")
+    assert np.diag(t1[list("ACGT")].to_numpy()).tolist() == [1.0, 2.0, 3.0, 4.0]
+    t2 = pygt.logo_table(np.array([[1.0], [2.0], [3.0], [4.0]]), "chr1", 0, sequence="ACGT")
+    pd.testing.assert_frame_equal(t1, t2)
+
+    # NaN in non-reference positions must become 0.0, not stay NaN
+    hyp = np.array([[np.nan, 1.0, np.nan, np.nan]])
+    act = pygt.logo_table(hyp, "chr1", 0, sequence="C")
+    assert act[list("ACGT")].to_numpy().tolist() == [[0.0, 1.0, 0.0, 0.0]]
+
+    # +/-inf in logo DataFrame must not become +/-1.8e308
+    inf_df = pd.DataFrame({
+        "chrom": "chr1", "start": [0], "end": [1],
+        "A": [1.0], "C": [-np.inf], "G": [np.inf], "T": [0.0],
+    })
+    pygt.logo(inf_df, ax, ("chr1", 0, 1))
+    assert ax.get_ylim() == pytest.approx((0.0, 1.0))
+
+    # Re-calling logo on same ax updates pygt-range instead of duplicating it
+    pygt.logo(inf_df, ax, ("chr1", 0, 1), ylim=2)
+    assert len([t for t in ax.texts if t.get_gid() == "pygt-range"]) == 1
+
+    # neg_color in zoomed-out mode + reject int for letters
+    ax.clear()
+    hyp_ex = pygt.example_attributions()
+    pygt.logo(hyp_ex, ax, ("chr2", 1_321_000, 1_322_000), color="tab:blue", neg_color="tab:red")
+    step_patches = [p for p in ax.patches if isinstance(p, StepPatch)]
+    assert len(step_patches) == 2
+    assert not np.allclose(step_patches[0].get_facecolor(), step_patches[1].get_facecolor())
+    with pytest.raises(ValueError, match="letters"):
+        pygt.logo(inf_df, ax, ("chr1", 0, 1), letters=1)

@@ -50,32 +50,46 @@ def check(df: pd.DataFrame, region: pygt.Region, cols, value=None) -> list:
 
     chroms = df[c].astype(str)
     names = pd.unique(chroms)
-    alt = region.chrom[3:] if region.chrom.startswith("chr") else "chr" + region.chrom
-    if region.chrom in set(names):
+    name_set = set(names)
+    alts = pygt._coords.alt_chroms(region.chrom)
+    matched_alt = next((a for a in alts if a in name_set), None)
+    if region.chrom in name_set:
         out.append(("OK", f"chromosome {region.chrom!r} present"))
-    elif alt in set(names):
-        out.append(("WARN", f"table uses {alt!r}, region uses {region.chrom!r}; "
+    elif matched_alt is not None:
+        out.append(("WARN", f"table uses {matched_alt!r}, region uses {region.chrom!r}; "
                             "pygt matches them automatically"))
     else:
-        out.append(("ERROR", f"no rows on {region.chrom!r} or {alt!r}; table chromosomes "
+        out.append(("ERROR", f"no rows on {region.chrom!r} or {alts[0]!r}; table chromosomes "
                              f"include {list(names[:10])}"))
         return out
 
-    starts, ends = df[s].to_numpy(), df[e].to_numpy()
+    if not (pd.api.types.is_numeric_dtype(df[s]) and pd.api.types.is_numeric_dtype(df[e])):
+        out.append(("ERROR", f"columns {s!r}/{e!r} are non-numeric (check for 'track'/'browser' "
+                             "header lines or wrong --cols)"))
+        return out
+    starts, ends = df[s].to_numpy(dtype=float), df[e].to_numpy(dtype=float)
     bad = int(np.sum(ends <= starts))
     if bad:
-        out.append(("WARN", f"{bad} rows have end <= start; they draw nothing"))
-    if np.issubdtype(starts.dtype, np.number) and (starts < 0).any():
+        out.append(("WARN", f"{bad} rows have end <= start; they are ignored when drawing"))
+    if (starts < 0).any():
         out.append(("ERROR", f"{int((starts < 0).sum())} rows have negative start"))
     widths = ends - starts
-    if len(widths) and (widths % 2 == 1).mean() > 0.9 and np.median(widths) > 1:
-        out.append(("WARN", "over 90% of widths are odd: possibly 1-based closed coordinates "
-                            "(GTF/R/IGV style); pygt expects 0-based half-open (start - 1)"))
+    adj_gap1 = len(starts) > 1 and (starts[1:] == ends[:-1] + 1).mean() > 0.5
+    if (
+        len(widths)
+        and (widths % 2 == 1).mean() > 0.9
+        and np.median(widths) > 1
+        and ((starts % 2 == 1).mean() > 0.9 or adj_gap1)
+    ):
+        out.append(("WARN", "over 90% of widths are odd with 1-based start alignment: possibly "
+                            "1-based closed coordinates (GTF/R/IGV style); pygt expects 0-based "
+                            "half-open (start - 1)"))
 
     sub = pygt.select(df, region, cols)
     if sub.empty:
-        lo = df.loc[chroms.isin([region.chrom, alt]), s].min()
-        hi = df.loc[chroms.isin([region.chrom, alt]), e].max()
+        valid_chroms = [region.chrom, *alts]
+        lo = df.loc[chroms.isin(valid_chroms), s].min()
+        hi = df.loc[chroms.isin(valid_chroms), e].max()
         out.append(("ERROR", f"0 rows overlap {region}; rows on this chromosome span {lo:,}-{hi:,}"))
         return out
     out.append(("OK", f"{len(sub):,} rows overlap {region}"))

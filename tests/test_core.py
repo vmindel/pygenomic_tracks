@@ -23,10 +23,30 @@ def ax():
 def test_region_parsing():
     assert pygt.as_region("chr2:1,200,000-1,350,000") == Region("chr2", 1_200_000, 1_350_000)
     assert pygt.as_region(("chrX", 10, 20)) == Region("chrX", 10, 20)
+    # Underscores in chromosome/scaffold names must be preserved
+    assert pygt.as_region("chr1_KI270706v1_random:100_000-200_000") == Region(
+        "chr1_KI270706v1_random", 100_000, 200_000
+    )
+    assert pygt.as_region("NC_000001.11:1_000-2_000") == Region("NC_000001.11", 1_000, 2_000)
     with pytest.raises(ValueError):
         pygt.as_region("chr2:100-50")
     with pytest.raises(ValueError):
         pygt.as_region("chr2-100-200")
+    with pytest.raises(ValueError):
+        pygt.as_region("chr2:,-100")
+
+
+def test_region_helpers():
+    r = Region("chr2", 100, 200)
+    assert r.center == 150
+    assert r.expand(50) == Region("chr2", 50, 250)
+    assert r.expand(500) == Region("chr2", 0, 700)
+    assert r.expand(10, 30) == Region("chr2", 90, 230)
+    assert r.overlaps(("chr2", 190, 300))
+    assert r.overlaps("2:190-300")
+    assert not r.overlaps("chr2:200-300")
+    assert not r.overlaps("chr3:100-200")
+    assert Region("chrM", 0, 100).overlaps("MT:50-150")
 
 
 def test_select_overlap_and_chr_prefix():
@@ -34,6 +54,23 @@ def test_select_overlap_and_chr_prefix():
                        "end": [10, 110, 300, 150]})
     sub = pygt.select(df, Region("chr1", 100, 250))
     assert sub["start"].tolist() == [90, 200]
+    # select accepts RegionLike (str/tuple), not just Region
+    assert pygt.select(df, "chr1:100-250")["start"].tolist() == [90, 200]
+    assert pygt.select(df, ("chr1", 100, 250))["start"].tolist() == [90, 200]
+
+
+def test_select_mito_mixed_and_nullable_na():
+    mito = pd.DataFrame({"chrom": ["MT", "1"], "start": [10, 10], "end": [20, 20]})
+    assert len(pygt.select(mito, "chrM:0-50")) == 1
+    mixed = pd.DataFrame({"chrom": pd.Series([1, "X"], dtype=object),
+                          "start": [10, 10], "end": [20, 20]})
+    assert len(pygt.select(mixed, "chr1:0-50")) == 1
+    nullable = pd.DataFrame({
+        "chrom": pd.Series(["chr1", pd.NA], dtype="string"),
+        "start": pd.Series([10, pd.NA], dtype="Int64"),
+        "end": pd.Series([20, pd.NA], dtype="Int64"),
+    })
+    assert len(pygt.select(nullable, "chr1:0-50")) == 1
 
 
 def test_select_categorical_chrom():
@@ -97,6 +134,43 @@ def test_signal_draws_and_sets_limits(ax):
 def test_signal_empty_region(ax):
     df = pd.DataFrame({"chrom": "chr1", "start": [0], "end": [10], "signal": [1.0]})
     pygt.signal(df, ax, "chr2:0-100")
+    assert ax.get_ylim() == (0.0, 1.0)
+
+
+def test_signal_empty_respects_ylim_and_name(ax):
+    df = pd.DataFrame({"chrom": "chr1", "start": [0], "end": [10], "signal": [1.0]})
+    pygt.signal(df, ax, "chr2:0-100", ylim=60, name="ko")
+    assert ax.get_ylim() == (0.0, 60.0)
+    lbl = next(t for t in ax.texts if t.get_gid() == "pygt-range")
+    assert lbl.get_text() == "[0 - 60]"
+
+
+def test_signal_inf_neg_color_flip_baseline_and_validation(ax):
+    df = pd.DataFrame({
+        "chrom": "chr1", "start": [0, 10, 20, 30], "end": [10, 20, 30, 40],
+        "signal": [2.0, -3.0, np.inf, -np.inf],
+    })
+    pygt.signal(df, ax, "chr1:0-40", n_bins=None, color="red", neg_color="blue")
+    assert ax.get_ylim() == pytest.approx((-3.0, 2.0))
+    assert any(line.get_gid() == "pygt-baseline" for line in ax.lines)
+
+    ax.clear()
+    pygt.signal(df, ax, "chr1:0-40", n_bins=None, flip=True, ylim=10)
+    assert ax.get_ylim() == (10.0, 0.0)
+
+    with pytest.raises(ValueError, match="n_bins"):
+        pygt.signal(df, ax, "chr1:0-40", n_bins="bogus")
+    with pytest.raises(ValueError, match="n_bins"):
+        pygt.signal(df, ax, "chr1:0-40", n_bins=0)
+
+
+def test_signal_outline_has_no_baseline_fill(ax):
+    df = pd.DataFrame({"chrom": "chr1", "start": [0, 20], "end": [10, 30], "signal": [5.0, 6.0]})
+    pygt.signal(df, ax, "chr1:0-30", n_bins=None, fill=False)
+    from matplotlib.patches import StepPatch
+
+    patch = next(p for p in ax.patches if isinstance(p, StepPatch))
+    assert patch.get_data().baseline is None
 
 
 # --- intervals ---------------------------------------------------------------
@@ -138,6 +212,28 @@ def test_intervals_labels_and_packing(ax):
     assert ys[0] != ys[1]
 
 
+def test_intervals_categorical_na_and_continuous_palette(ax):
+    df = pd.DataFrame({
+        "chrom": "c", "start": [0, 20, 40], "end": [10, 30, 50],
+        "cat": pd.Categorical(["a", np.nan, "b"]),
+        "lbl": ["p1", None, np.nan],
+        "score": [np.nan, np.nan, np.nan],
+    })
+    # Categorical with NaN must not crash; NaN omitted from legend; None/NaN labels skipped
+    pygt.intervals(df, ax, ("c", 0, 100), color_by="cat", palette="viridis",
+                   label_by="lbl", legend=True)
+    faces = ax.collections[0].get_facecolors()
+    # Continuous cmap on categories must produce well-separated colours, not cmap(0) & cmap(1)
+    assert not np.allclose(faces[0], faces[2], atol=0.1)
+    assert [t.get_text() for t in ax.get_legend().get_texts()] == ["a", "b"]
+    assert [t.get_text() for t in ax.texts] == ["p1"]
+
+    # All-NaN numeric color_by must not warn or make boxes transparent
+    ax.clear()
+    pygt.intervals(df, ax, ("c", 0, 100), color_by="score", color="tab:red")
+    assert np.all(ax.collections[0].get_facecolors()[:, 3] == 1.0)
+
+
 # --- genes ---------------------------------------------------------------------
 
 def _gtf():
@@ -167,6 +263,32 @@ def test_genes_outside_region(ax):
     assert len(ax.texts) == 0
 
 
+def test_genes_collapse_highlight_and_single_exon_strand(ax):
+    pygt.genes(_gtf(), ax, "chr1:0-1000", transcripts="collapse", highlight={"G": "crimson"})
+    assert [t.get_text() for t in ax.texts] == ["G"]
+
+    # Single-exon gene (e.g. yeast sacCer3) should draw white chevrons on top of the exon
+    ax.clear()
+    yeast = pd.DataFrame({
+        "chrom": "chrI", "feature": ["exon", "CDS"],
+        "start": [100, 100], "end": [900, 900],
+        "strand": ["+", "+"], "transcript_id": ["YAL001C", "YAL001C"],
+        "gene_name": ["TFC3", "TFC3"],
+    })
+    pygt.genes(yeast, ax, "chrI:0-1000")
+    assert any(c.get_zorder() == 3 for c in ax.collections)
+
+    # Missing gene_name in a Categorical column must not crash fillna or drop under longest
+    ax.clear()
+    unnamed = pd.DataFrame({
+        "chrom": "chr1", "feature": ["exon"], "start": [100], "end": [300],
+        "strand": ["+"], "transcript_id": ["t_unnamed"],
+        "gene_name": pd.Categorical([np.nan], categories=["Known"]),
+    })
+    pygt.genes(unnamed, ax, "chr1:0-500", transcripts="longest", color=np.array([0.2, 0.2, 0.2, 1.0]))
+    assert [t.get_text() for t in ax.texts] == ["t_unnamed"]
+
+
 # --- io and layout ---------------------------------------------------------------
 
 def test_read_gtf(tmp_path):
@@ -174,21 +296,43 @@ def test_read_gtf(tmp_path):
     p.write_text(
         "#!genome-build test\n"
         'chr1\tsrc\tgene\t1\t100\t.\t+\t.\tgene_id "g1"; gene_name "G";\n'
-        'chr1\tsrc\texon\t1\t100\t.\t+\t.\tgene_id "g1"; transcript_id "t1"; gene_name "G";\n'
+        'chr1\tsrc\texon\t1\t100\t.\t+\t.\tgene_id "g1"; transcript_id "t1"; gene_name "G#1"; exon_number 1;\n'
         'chr1\tsrc\tCDS\t11\t50\t.\t+\t0\tgene_id "g1"; transcript_id "t1"; havana_gene_name "H";\n'
     )
-    df = pygt.read_gtf(p)
+    df = pygt.read_gtf(p, attributes=("gene_id", "gene_name", "transcript_id", "exon_number"))
     assert df["feature"].tolist() == ["exon", "CDS"]
     assert df["start"].tolist() == [0, 10] and df["end"].tolist() == [100, 50]
     assert df["transcript_id"].tolist() == ["t1", "t1"]
-    assert df["gene_name"].iloc[0] == "G" and pd.isna(df["gene_name"].iloc[1])
+    assert df["gene_name"].iloc[0] == "G#1" and pd.isna(df["gene_name"].iloc[1])
+    assert df["exon_number"].iloc[0] == "1"
+    # Single-string features/attributes work without TypeError or char splitting
+    ex_only = pygt.read_gtf(p, features="exon", attributes="gene_name")
+    assert len(ex_only) == 1 and "gene_name" in ex_only.columns
 
 
 def test_read_bed(tmp_path):
     p = tmp_path / "a.bed"
-    p.write_text("chr1\t0\t10\tp1\t5\t+\nchr1\t20\t30\tp2\t7\t-\n")
+    p.write_text(
+        "# header\n"
+        "browser position chr1:0-100\n"
+        "track type=bedGraph name=test\n"
+        "chr1\t0\t10\tp#1\t5\t+\n"
+        "chr1\t20\t30\tp2\t7\t-\n"
+    )
     df = pygt.read_bed(p)
     assert list(df.columns) == ["chrom", "start", "end", "name", "score", "strand"]
+    assert df["name"].iloc[0] == "p#1"
+
+    # Overriding sep, header=0, or reading empty BED must not fail or clobber headers
+    sp = tmp_path / "space.bed"
+    sp.write_text("chr1 0 10\nchr1 20 30\n")
+    assert len(pygt.read_bed(sp, sep=r"\s+")) == 2
+    hdr = tmp_path / "hdr.bed"
+    hdr.write_text("chrom\tstart\tend\tmy_val\nchr1\t0\t10\t42\n")
+    assert list(pygt.read_bed(hdr, header=0).columns) == ["chrom", "start", "end", "my_val"]
+    empty = tmp_path / "empty.bed"
+    empty.write_text("# only comment\n")
+    assert list(pygt.read_bed(empty).columns) == ["chrom", "start", "end"]
 
 
 def test_figure_shares_x():
@@ -196,6 +340,34 @@ def test_figure_shares_x():
     assert len(axes) == 2
     assert axes[0].get_xlim() == (1_000_000, 3_500_000)
     assert axes[-1].get_xlabel() == "chr1 (Mb)"
+    plt.close(fig)
+    with pytest.raises(ValueError):
+        pygt.figure("chr1:0-100", heights=[])
+    with pytest.raises(TypeError):
+        pygt.figure("chr1:0-100", heights=True)
+
+
+def test_format_axis_integer_origin_and_scalebar(ax):
+    # Tiny bp window gets integer ticks only
+    pygt.format_genomic_axis(ax, "chr1:100-103")
+    ticks = ax.get_xticks()
+    assert np.all(ticks == np.floor(ticks))
+
+    # Relative origin formatting
+    pygt.format_genomic_axis(ax, "chr2:1,210,000-1,220,000", origin=1_215_000)
+    assert "relative to 1,215,000" in ax.get_xlabel()
+    fmt = ax.xaxis.get_major_formatter()
+    assert fmt(1_215_000) == "0"
+    assert fmt(1_220_000) == "+5"
+    assert fmt(1_210_000) == "-5"
+
+    # Scalebar helper on stacked figure hides bottom axis across shared siblings
+    fig, axes = pygt.figure("chr2:1,210,000-1,220,000", heights=[1, 1])
+    pygt.scalebar(axes[0], "chr2:1,210,000-1,220,000", hide_axis=True)
+    assert any(line.get_gid() == "pygt-scalebar" for line in axes[0].lines)
+    assert any(t.get_gid() == "pygt-scalebar-label" for t in axes[0].texts)
+    assert not axes[-1].spines["bottom"].get_visible()
+    assert axes[-1].get_xlabel() == ""
     plt.close(fig)
 
 

@@ -18,12 +18,12 @@ and silent failures. Read the file for the task before writing code.
 | task | read |
 |---|---|
 | **input tables**: required columns, 0-based coordinates, `cols=`, chromosome naming, BED/bedGraph/bigWig readers | `references/inputs-coordinates.md` |
-| **signal tracks**: `pygt.signal`, binning/aggregation, NaN gaps, shared y-scales, overlays, negative values | `references/signal.md` |
-| **interval tracks**: `pygt.intervals` for peaks, CREs, motif hits; colours, labels, strand, packing | `references/intervals.md` |
-| **sequence logos**: `pygt.logo` for contribution scores, ISM, PWMs; `pygt.logo_table` from a model's array; hypothetical vs actual; zoomed-out bars | `references/logo.md` |
-| **gene models and annotations**: `pygt.genes`, `pygt.annotation`, `pygt.gene_region`, cache, offline cluster nodes | `references/genes-annotations.md` |
-| **figure layout**: `pygt.figure`, heights, own axes, highlights, several loci, saving PDF/PNG | `references/layout-figures.md` |
-| **pymisha workflows**: `gextract` → signal, `gscreen` → intervals, virtual tracks, intervals sets | `references/pymisha.md` |
+| **signal tracks**: `pygt.signal`, binning/aggregation, NaN gaps, shared y-scales, `neg_color`, `flip`, overlays | `references/signal.md` |
+| **interval & link tracks**: `pygt.intervals` for peaks/CREs/motifs; `pygt.links` for arches/loops/BEDPE | `references/intervals.md` |
+| **sequence logos & base strips**: `pygt.logo`, `pygt.logo_table`, `pygt.sequence` | `references/logo.md` |
+| **gene models and annotations**: `pygt.genes` (`all`/`longest`/`collapse`), `pygt.annotation`, `pygt.gene_region`, cache, offline nodes | `references/genes-annotations.md` |
+| **figure layout**: `pygt.figure`, `pygt.scalebar`, relative `origin=`, heights, own axes, highlights, several loci, saving PDF/PNG | `references/layout-figures.md` |
+| **pymisha workflows**: `gextract` → signal, `gscreen` → intervals, 2D intervals → links, `gseq_extract` → sequence | `references/pymisha.md` |
 | "**why is my track empty / wrong?**": check a table against a region | `scripts/check_table.py` |
 
 `scripts/check_table.py` (path relative to this skill's root) reads a
@@ -36,22 +36,24 @@ coordinates and overlaps. Run `python scripts/check_table.py --help`.
 - `import pygenomic_tracks as pygt`. Track functions:
   `pygt.signal(df, ax, region, value="signal", ...)`,
   `pygt.intervals(df, ax, region, ...)`,
+  `pygt.links(df, ax, region, ...)`,
+  `pygt.sequence(seq, ax, region, ...)`,
   `pygt.genes(df_or_genome, ax, region, ...)`,
   `pygt.logo(df, ax, region, bases=("A", "C", "G", "T"), ...)`. Each returns `ax`.
 - `region` is `"chr2:1,200,000-1,350,000"`, `("chr2", 1200000, 1350000)` or
-  `pygt.Region`. It must be passed to every track; it is never inferred.
+  `pygt.Region` (with `.center`, `.expand(flank)`, `.overlaps(other)`). It must
+  be passed to every track; it is never inferred.
 - Coordinates are **0-based, half-open** (BED, misha, Python). GTF is
   1-based; `pygt.read_gtf` and `pygt.annotation` convert it.
 - Default column names are `chrom`, `start`, `end`; rename with
   `cols=("chr", "from", "to")`. No bioframe or pyranges dependency.
 - `pygt.figure(region, heights=[...])` returns `(fig, axes)` with a shared
-  x-axis. Tracks also work on any single `ax`.
-- `pygt.intervals` draws one colour unless `color_by=` is given. A numeric
-  `color_by` uses a colormap, anything else is categorical.
-- `pygt.geometry` (`signal_steps`, `gene_models`, `feature_rows`, ...) returns
-  what a track would draw, as DataFrames and arrays, without drawing. Use it
-  only to inspect a track's content or to build another front-end; for
-  figures, call the track functions.
-- If a table has no rows on the region's chromosome, the name with the
-  `chr` prefix toggled is tried (`chr2` and `2`). Anything else that does
-  not match gives an empty track **without an error**.
+  x-axis and aligned track y-labels. Tracks also work on any single `ax`.
+- `pygt.intervals` and `pygt.links` draw one colour unless `color_by=` is
+  given. A numeric `color_by` uses a colormap, anything else is categorical.
+- `pygt.geometry` (`signal_steps`, `gene_models`, `link_arcs`, `logo_stacks`,
+  `feature_rows`, ...) returns what a track would draw, as DataFrames and
+  arrays, without drawing.
+- If a table has no rows on the region's chromosome, the `chr` prefix is
+  toggled (`chr2` ↔ `2`) and mitochondrial aliases (`chrM` ↔ `MT`) are tried.
+  Anything else that does not match gives an empty track **without an error**.

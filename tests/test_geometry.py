@@ -88,10 +88,35 @@ def test_gene_models():
 
 def test_gene_models_longest_keeps_one_per_gene():
     genes, region = pygt.example_genes(), pygt.example_region()
-    spans, _ = G.gene_models(genes, region, transcripts="longest")
+    spans, parts = G.gene_models(genes, region, transcripts="longest")
     assert spans["name"].is_unique
+    # Tie-breaker picks the fuller isoform (NM_0001.1 with 3 exons, NM_0003.1 with 4 exons)
+    assert "NM_0001.1" in spans.index and "NM_0003.1" in spans.index
+    c_spans, c_parts = G.gene_models(genes, region, transcripts="collapse")
+    assert c_spans["name"].is_unique and set(c_parts["feature"]) <= {"exon", "CDS"}
     with pytest.raises(ValueError):
         G.gene_models(genes, region, transcripts="shortest")
+
+
+def test_bin_signal_exact_boundaries_and_validation():
+    # Regression: 10 / (1000 / 300) == 2.9999999999999996 previously bled [10, 20) into bin 2
+    _, mx = G.bin_signal([10.0], [20.0], [5.0], ("chr1", 0, 1000), 300, "max")
+    assert np.isnan(mx[2]) and mx[3] == 5.0
+    # Regression: 1 / (10 / 60) == 6.000000000000001 previously bled [0, 1) into bin 6
+    _, mx2 = G.bin_signal([0.0], [1.0], [5.0], ("chr1", 0, 10), 60, "max")
+    assert mx2[5] == 5.0 and np.isnan(mx2[6])
+    # +/-inf in one interval must not poison finite neighbours sharing a bin
+    _, mx_inf = G.bin_signal([0.0, 5.0], [5.0, 10.0], [np.inf, 7.0], ("chr1", 0, 10), 1, "max")
+    assert mx_inf.tolist() == [7.0]
+    _, mean_inf = G.bin_signal([0.0, 5.0], [5.0, 10.0], [-np.inf, 7.0], ("chr1", 0, 10), 1, "mean")
+    assert mean_inf.tolist() == [7.0]
+    # Empty to_stairs and bad agg/n_bins
+    edg, vals = G.to_stairs([], [], [])
+    assert len(edg) == 0 and len(vals) == 0
+    with pytest.raises(ValueError, match="agg"):
+        G.bin_signal([0.0], [10.0], [1.0], ("chr1", 0, 10), 2, "median")
+    with pytest.raises(ValueError, match="n_bins"):
+        G.bin_signal([0.0], [10.0], [1.0], ("chr1", 0, 10), 0, "max")
 
 
 @pytest.mark.parametrize(

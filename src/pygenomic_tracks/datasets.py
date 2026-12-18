@@ -67,6 +67,20 @@ def example_peaks() -> pd.DataFrame:
     })
 
 
+def example_links() -> pd.DataFrame:
+    """Synthetic enhancer-promoter and CTCF loop links on the example locus."""
+    return pd.DataFrame({
+        "chrom1": "chr2",
+        "start1": [1_222_000, 1_222_000, 1_261_000, 1_268_000, 1_270_500],
+        "end1":   [1_228_000, 1_228_000, 1_266_000, 1_273_000, 1_274_000],
+        "chrom2": "chr2",
+        "start2": [1_261_000, 1_268_000, 1_318_000, 1_318_000, 1_325_000],
+        "end2":   [1_266_000, 1_273_000, 1_324_000, 1_324_000, 1_327_500],
+        "kind":   ["E-P", "E-P", "E-P", "E-P", "CTCF"],
+        "score":  [0.85, 0.72, 0.45, 0.60, 0.92],
+    })
+
+
 def example_motif_hits(n: int = 120) -> pd.DataFrame:
     """Motif hits: ``chrom``, ``start``, ``end``, ``motif``, ``score``, ``strand``.
 

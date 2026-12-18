@@ -1,4 +1,4 @@
-"""Shared machinery for feature tracks (intervals, genes): packing, labels, colours, strand."""
+"""Shared machinery for feature tracks (intervals, genes, links): packing, labels, colours, strand."""
 from __future__ import annotations
 
 from typing import Dict, Optional, Sequence, Tuple
@@ -6,7 +6,7 @@ from typing import Dict, Optional, Sequence, Tuple
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from matplotlib.colors import Normalize
+from matplotlib.colors import Normalize, is_color_like
 
 from . import geometry as G
 from ._coords import Region
@@ -40,9 +40,15 @@ def set_row_limits(ax, n_rows: int, pitch: float, height: float, labelled: bool)
 
 
 def draw_labels(ax, xs, ys, labels, height, fontsize, color="0.15") -> None:
-    for x, y, t in zip(xs, ys, labels):
+    if not is_color_like(color) and isinstance(color, (list, tuple)):
+        colors = color
+    else:
+        colors = [color] * len(labels)
+    for x, y, t, c in zip(xs, ys, labels, colors):
+        if not t:
+            continue
         ax.text(x, y + height / 2 + 0.08, t, ha="center", va="top", fontsize=fontsize,
-                color=color, clip_on=True)
+                color=c, clip_on=True)
 
 
 def resolve_colors(
@@ -56,35 +62,50 @@ def resolve_colors(
     """Per-feature colours plus a {category: colour} map for a legend (empty if continuous).
 
     - ``values`` None: every feature gets ``color``.
-    - numeric ``values``: mapped through a colormap (``palette`` name, default viridis).
-    - otherwise categorical: ``palette`` may be a dict, a list of colours or a colormap name.
+    - numeric ``values``: mapped through a colormap (``palette`` name, default viridis);
+      non-finite values fall back to ``color``.
+    - otherwise categorical: ``palette`` may be a dict, a list of colours or a colormap name;
+      missing values (NaN/NA) fall back to ``color`` and are omitted from the legend.
     """
     if values is None:
         return [color] * n, {}
 
     if pd.api.types.is_numeric_dtype(values) and not pd.api.types.is_bool_dtype(values):
         v = values.to_numpy(dtype=float)
-        norm = Normalize(
-            vmin=np.nanmin(v) if vmin is None and n else vmin,
-            vmax=np.nanmax(v) if vmax is None and n else vmax,
-        )
+        finite = v[np.isfinite(v)]
+        lo = float(finite.min()) if vmin is None and len(finite) else (0.0 if vmin is None else vmin)
+        hi = float(finite.max()) if vmax is None and len(finite) else (1.0 if vmax is None else vmax)
+        norm = Normalize(vmin=lo, vmax=hi)
         cmap = plt.get_cmap(palette or "viridis")
-        return [cmap(norm(x)) for x in v], {}
+        return [cmap(norm(x)) if np.isfinite(x) else color for x in v], {}
 
+    is_na = pd.isna(values).to_numpy()
     if isinstance(values.dtype, pd.CategoricalDtype):
-        cats = [str(c) for c in values.cat.categories]
+        raw_cats = list(values.cat.categories)
+        cats = [str(c) for c in raw_cats]
     else:
-        cats = sorted(values.astype(str).unique())
-    keys = values.astype(str).tolist()
+        non_na = values.loc[~is_na]
+        raw_cats = sorted(non_na.astype(str).unique())
+        cats = raw_cats
+    keys = ["" if na else str(val) for val, na in zip(values, is_na)]
 
     if isinstance(palette, dict):
-        mapping = {c: palette.get(c, color) for c in cats}
+        mapping = {
+            c: palette.get(c, palette.get(rc, color))
+            for c, rc in zip(cats, raw_cats)
+        }
     elif isinstance(palette, (list, tuple)):
+        if not palette:
+            raise ValueError("palette cannot be empty")
         mapping = {c: palette[i % len(palette)] for i, c in enumerate(cats)}
     else:
         cmap = plt.get_cmap(palette or ("tab10" if len(cats) <= 10 else "tab20"))
-        mapping = {c: cmap(i % cmap.N) for i, c in enumerate(cats)}
-    return [mapping[k] for k in keys], mapping
+        if cmap.N <= 20:
+            mapping = {c: cmap(i % cmap.N) for i, c in enumerate(cats)}
+        else:
+            xs = np.linspace(0.05, 0.95, len(cats)) if len(cats) > 1 else [0.5]
+            mapping = {c: cmap(float(x)) for c, x in zip(cats, xs)}
+    return [color if na else mapping.get(k, color) for k, na in zip(keys, is_na)], mapping
 
 
 def draw_chevrons(ax, region, starts, ends, ys, strands, color, spacing_px=40.0, size=3.5,

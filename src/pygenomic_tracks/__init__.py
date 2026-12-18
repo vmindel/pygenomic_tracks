@@ -12,6 +12,7 @@ from .datasets import (
     example_attributions,
     example_genes,
     example_gtf_path,
+    example_links,
     example_motif_hits,
     example_peaks,
     example_region,
@@ -20,8 +21,10 @@ from .datasets import (
 from .genes import genes
 from .intervals import intervals
 from .io import from_bigwig, read_bed, read_gtf
-from .layout import figure, format_genomic_axis
+from .layout import figure, format_genomic_axis, scalebar
+from .links import links
 from .logo import logo, logo_table
+from .sequence import sequence
 from .signal import signal
 
 __version__ = "0.3.0"
@@ -36,6 +39,7 @@ __all__ = [
     "example_attributions",
     "example_genes",
     "example_gtf_path",
+    "example_links",
     "example_motif_hits",
     "example_peaks",
     "example_region",
@@ -47,11 +51,14 @@ __all__ = [
     "genes",
     "geometry",
     "intervals",
+    "links",
     "logo",
     "logo_table",
     "pack_rows",
     "read_bed",
     "read_gtf",
+    "scalebar",
     "select",
+    "sequence",
     "signal",
 ]

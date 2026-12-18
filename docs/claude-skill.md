@@ -38,11 +38,12 @@ almost no context until it's used.
 | file | covers |
 |---|---|
 | `references/inputs-coordinates.md` | required columns, 0-based coordinates, `cols=`, chromosome names, readers |
-| `references/signal.md` | step drawing, binning and `agg`, NaN gaps, shared `ylim`, overlays |
-| `references/intervals.md` | default colour, `color_by` (categorical vs numeric), motif hits, labels, strand |
-| `references/genes-annotations.md` | `genes`, genome names, cache, offline clusters, own GTFs |
-| `references/layout-figures.md` | `figure`, own axes, highlights, several loci, saving PDFs |
-| `references/pymisha.md` | `gextract` → signal, `gscreen` → intervals, interval sets |
+| `references/signal.md` | step drawing, binning and `agg`, NaN gaps, shared `ylim`, `neg_color`, `flip`, overlays |
+| `references/intervals.md` | default colour, `color_by` (categorical vs numeric), motif hits, labels, strand, `pygt.links` |
+| `references/logo.md` | sequence logos (`pygt.logo`, `pygt.logo_table`), `pygt.sequence` base strips |
+| `references/genes-annotations.md` | `genes` (`all`/`longest`/`collapse`), genome names, cache, offline clusters, own GTFs |
+| `references/layout-figures.md` | `figure`, own axes, `scalebar`, relative `origin`, highlights, several loci, saving PDFs |
+| `references/pymisha.md` | `gextract` → signal, `gscreen` → intervals, 2D intervals → links, `gseq_extract` → sequence |
 | `scripts/check_table.py` | checks a table against a region: columns, chromosome names, rows in window, coordinate sanity |
 
 Each file emphasises footguns that give a wrong figure without an error:

@@ -94,12 +94,21 @@ def intervals(
     check_columns(df, [c for c in (color_by, label_by, strand) if c is not None])
     sub = select(df, region, cols)
     starts, ends = clipped(sub, region, cols)
+    valid = ends > starts
+    if not valid.all():
+        sub = sub.iloc[np.nonzero(valid)[0]]
+        starts, ends = starts[valid], ends[valid]
     starts, ends = F.widen(starts, ends, min_width_px * F.bp_per_px(ax, region))
     n = len(sub)
 
-    labels = sub[label_by].astype(str).tolist() if label_by is not None else None
-    rows = F.assign_rows(ax, region, starts, ends, labels, fontsize, pack)
-    pitch = F.LABEL_PITCH if labels is not None else F.PLAIN_PITCH
+    if label_by is not None:
+        labels = ["" if pd.isna(v) else str(v) for v in sub[label_by]]
+        labelled = any(labels)
+    else:
+        labels = None
+        labelled = False
+    rows = F.assign_rows(ax, region, starts, ends, labels if labelled else None, fontsize, pack)
+    pitch = F.LABEL_PITCH if labelled else F.PLAIN_PITCH
     ys = rows * pitch
 
     colors, mapping = F.resolve_colors(
@@ -112,10 +121,10 @@ def intervals(
                                           linewidths=0.5, zorder=2))
     if strand is not None:
         F.draw_chevrons(ax, region, starts, ends, ys, sub[strand].astype(str), "white")
-    if labels is not None:
+    if labelled:
         F.draw_labels(ax, (starts + ends) / 2, ys, labels, height, fontsize)
 
-    F.set_row_limits(ax, int(rows.max()) + 1 if n else 1, pitch, height, labels is not None)
+    F.set_row_limits(ax, int(rows.max()) + 1 if n else 1, pitch, height, labelled)
     finish_track(ax, region, label)
     hide_y(ax)
     if legend and mapping:

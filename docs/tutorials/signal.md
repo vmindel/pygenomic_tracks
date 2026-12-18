@@ -59,7 +59,8 @@ pygt.signal(chec, axes[2], region, n_bins=60, agg="mean", label="60 bins, mean")
   ChEC or ChIP peaks in large windows.
 - `"mean"` is weighted by overlap length. It is the right choice for coverage, where
   the average matters.
-- `n_bins=<int>` fixes the resolution; `n_bins=None` draws every row unchanged.
+- `n_bins=<int>` sets the maximum bin count (aggregating only when there are more rows
+  than bins, or when rows overlap); `n_bins=None` draws every row unchanged.
 
 Rows that **overlap** each other (for instance when the same bins were extracted
 twice) cannot be drawn as one step function. With `n_bins="auto"` they are binned
@@ -124,7 +125,7 @@ Anything with `chrom, start, end` and a number works:
 
 ```py
 cov = pygt.read_bed("sample.bedGraph", names=["chrom", "start", "end", "signal"])
-bw = pygt.from_bigwig("sample.bw", region)            # requires pyBigWig
+bw = pygt.from_bigwig("sample.bw", region, n_bins=800) # fast C-level zoom stats (pyBigWig)
 ext = pm.gextract("chec.msn2", intervals=scope, iterator=20, colnames=["msn2"])
 pygt.signal(ext, ax, region, value="msn2")
 ```

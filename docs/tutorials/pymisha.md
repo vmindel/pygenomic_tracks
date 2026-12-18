@@ -93,4 +93,6 @@ pygt.intervals(cres, ax, region, color_by="type", label_by="name", legend=True)
   pymisha example database) use `1`. When a table has no rows on the requested name,
   pygt tries it with the `chr` prefix added or removed, so `"chr1:0-20000"` finds rows
   stored as `1`.
-- 2D tracks (Hi-C contacts) are not supported by any pygt track yet.
+- 2D intervals (`chrom1, start1, end1, chrom2, start2, end2`) can be drawn as arches
+  with `pygt.links(loops, ax, region)`, and reference DNA from `pm.gseq_extract(scope)`
+  with `pygt.sequence(seq, ax, region)`.

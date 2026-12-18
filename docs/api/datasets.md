@@ -11,6 +11,8 @@
 
 ::: pygenomic_tracks.example_peaks
 
+::: pygenomic_tracks.example_links
+
 ::: pygenomic_tracks.example_motif_hits
 
 ::: pygenomic_tracks.example_attributions

@@ -52,4 +52,19 @@ is opt-in by naming a column.
 - Packing is greedy first fit with a 4 px gap. Row order is not
   meaningful.
 - Labels on hundreds of features are unreadable; filter the table first
-  (e.g. top N by score) and label only those.
+  (e.g. top N by score) and label only those. Missing (`NaN`/`None`) labels
+  are skipped cleanly instead of printing `"nan"`.
+
+## Link / arch tracks (`pygt.links`)
+
+```python
+pygt.links(df, ax, region, cols1=("chrom1", "start1", "end1"),
+           cols2=("chrom2", "start2", "end2"), mode="any", color="0.35",
+           color_by=None, palette=None, height_by=None, linewidth=1.0,
+           alpha=0.7, flip=False, legend=False, label=None)
+```
+
+Draws quadratic Bézier arches between intra-chromosomal anchor pairs
+(enhancer–promoter links, loops, BEDPE, `pymisha` 2D intervals). `mode="any"`
+keeps links with at least one anchor in `region`; `mode="both"` requires both.
+`flip=True` hangs arches downward from the top.

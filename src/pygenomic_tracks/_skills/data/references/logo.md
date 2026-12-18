@@ -2,10 +2,11 @@
 
 ```python
 pygt.logo(df, ax, region, bases=("A", "C", "G", "T"), cols=("chrom", "start", "end"),
-          colors=None, color="0.35", letters="auto", min_letter_px=2.0,
-          flip_below=False, font=None, baseline=True, ylim=None,
-          range_label=True, label=None)
+          colors=None, color="0.35", neg_color=None, letters="auto",
+          min_letter_px=2.0, flip_below=False, font=None, baseline=True,
+          ylim=None, range_label=True, label=None)
 pygt.logo_table(values, chrom, start, sequence=None, bases=("A", "C", "G", "T"))
+pygt.sequence(seq, ax, region, start=None, base="base", ...)
 ```
 
 ## Input
@@ -48,6 +49,13 @@ pygt.logo_table(values, chrom, start, sequence=None, bases=("A", "C", "G", "T"))
   models, alleles or conditions, pass the same `ylim` to each logo. Do not
   compare hypothetical and actual tracks by height without one.
 - `range_label=True` prints `[min - max]` top-left and hides the y-axis.
+
+## Reference sequence strip (`pygt.sequence`)
+
+Draws coloured nucleotide (or residue) tiles along a zoomed-in window, with
+centred letters when one base spans at least `min_letter_px` pixels (5 by
+default). Accepts a string/array (e.g. `pm.gseq_extract(scope)`) starting at
+`start=` (defaults to `region.start`) or a 1-bp DataFrame with `base="ref"`.
 
 ## Geometry
 

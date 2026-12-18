@@ -115,6 +115,7 @@ Track labels sit to the left of the axes, so keep `bbox_inches="tight"`.
 
 - [Signal tracks](signal.md): binning, shared scales, overlays, ratios.
 - [Interval tracks](intervals.md): peaks, CREs and motif hits.
+- [Sequence logos](logo.md): contribution scores, ISM and PWMs as letters.
 - [Genes and annotations](genes.md): GTFs, genome names, the download cache.
 - [Figure layout](layout.md): custom layouts, highlights, several loci.
 - [With pymisha](pymisha.md): from track expressions to figures.

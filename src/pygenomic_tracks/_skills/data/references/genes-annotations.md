@@ -4,9 +4,10 @@
 
 ```python
 pygt.genes(df_or_genome, ax, region, feature="feature", transcript="transcript_id",
-           name="gene_name", strand="strand", transcripts="all", color="0.2",
-           height=0.6, utr_ratio=0.5, show_names=True, pack=True, fontsize=7,
-           label=None)
+           name="gene_name", strand="strand", transcripts="all", track=None,
+           download_missing=True, color="0.2", highlight=None, height=0.6,
+           utr_ratio=0.5, min_width_px=1.0, show_names=True, pack=True,
+           fontsize=7, label=None)
 ```
 
 - First argument: a UCSC assembly name (`"hg38"`), a GTF path, or a
@@ -15,9 +16,12 @@ pygt.genes(df_or_genome, ax, region, feature="feature", transcript="transcript_i
 - Only `feature == "exon"` and `"CDS"` rows are drawn. A transcript with
   CDS rows draws its non-coding exon parts at `utr_ratio` of full height.
   One without CDS (lncRNA) is drawn at full height throughout.
-- `transcripts="all"` draws every isoform. RefSeq/GENCODE loci then become
-  tall stacks, so use `transcripts="longest"` (one per `gene_name`, longest
-  span) for most figures.
+- `transcripts="all"` draws every isoform. Use `transcripts="longest"` (one
+  per `gene_name`, longest span with CDS/exon tie-breaking) or
+  `transcripts="collapse"` (union of all exons and CDS per gene) for dense
+  loci. Use `highlight={"Gata2": "#c0392b"}` to highlight specific genes.
+- Single-exon genes (most of `sacCer3` yeast) draw white arrowheads on top
+  of the exon so strand remains visible.
 - The transcript span comes from its exons on the region's chromosome.
   Transcripts crossing the window edge are clipped.
 
@@ -47,8 +51,8 @@ pygt.genes("mm10", ax, region, transcripts="longest")
 ## Cache and clusters
 
 - Cache directory: `pygt.cache_dir()`, which is `$PYGT_CACHE_DIR`, else
-  `~/.cache/pygenomic_tracks`. It holds the raw GTF and a prepared pickle.
-  hg38 is tens of MB.
+  `~/.cache/pygenomic_tracks`. It holds the raw GTF and a prepared
+  pandas-version-tagged pickle (`.pd<major>.pkl`). hg38 is tens of MB.
 - **Compute nodes often have no internet** (LSF, SLURM). Fill the cache on a
   login node:
 

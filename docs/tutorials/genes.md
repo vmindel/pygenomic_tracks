@@ -111,7 +111,7 @@ sequences.
 | | |
 |---|---|
 | location | `$PYGT_CACHE_DIR`, else `$XDG_CACHE_HOME/pygenomic_tracks`, else `~/.cache/pygenomic_tracks` |
-| contents | `<genome>/<genome>.<track>.gtf.gz` (raw) and `.pkl` (prepared) |
+| contents | `<genome>/<genome>.<track>.gtf.gz` (raw) and `.pd<major>.pkl` (prepared) |
 | inspect | `pygt list` or `pygt.cached()` |
 | refresh | `pygt download hg38 --force` |
 
@@ -147,5 +147,5 @@ gtf.to_parquet("gencode.vM25.exons.parquet")                 # read_gtf on GENCO
 pygt.genes(gtf, ax, region, transcripts="longest")
 ```
 
-`pygt.genes(path, ...)` and `pygt.annotation(path)` also accept a GTF path and keep the
-parsed table in memory for the session.
+`pygt.genes(path, ...)` and `pygt.annotation(path)` also accept a GTF, parquet or
+pickle path and keep the table in memory for the session.

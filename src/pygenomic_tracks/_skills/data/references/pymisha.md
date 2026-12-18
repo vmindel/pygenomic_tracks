@@ -27,7 +27,10 @@ pygt.signal(d, ax, region, value="chec.msn2")
   `pygt.signal` call per column.
 - Virtual tracks work the same: define with `pm.gvtrack_create(...)`, then
   extract by name.
-- 2D tracks (Hi-C) are not supported by any pygt track.
+- 2D intervals (`chrom1, start1, end1, chrom2, start2, end2`) can be drawn
+  as arches with `pygt.links(loops, ax, region)`.
+- Reference sequence from `pm.gseq_extract(scope)` can be drawn directly
+  with `pygt.sequence(seq, ax, region)`.
 
 ## gscreen → intervals
 

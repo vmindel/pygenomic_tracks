@@ -28,18 +28,19 @@ pygt.genes("mm10", axes[3], region, transcripts="longest")
 
 | track | draws |
 |---|---|
-| `pygt.signal` | numeric column as steps over real interval extents; gaps kept; aggregated to screen resolution (`max` by default); overlays share a scale |
+| `pygt.signal` | numeric column as steps over real interval extents; gaps kept; aggregated to screen resolution (`max` by default); signed `neg_color`, `flip` and overlays sharing a scale |
 | `pygt.intervals` | any BED-like table; one colour by default, opt-in `color_by` (categorical or numeric), `label_by`, `strand`; short features kept visible |
+| `pygt.links` | arches between paired intervals (enhancer–promoter links, loops, BEDPE / pymisha 2D intervals) |
+| `pygt.sequence` | coloured reference base strip (tiles and letters when zoomed in) from a string or DataFrame |
 | `pygt.logo` | letters scaled by per-base values (contribution scores, ISM, PWMs); positives up, negatives down; bars when zoomed out too far for letters. `pygt.logo_table` places a model's `(L, 4)` or `(4, L)` array on the genome |
-| `pygt.genes` | transcript models from a DataFrame, a GTF path or a UCSC genome name (`"hg38"`, downloaded and cached on first use) |
+| `pygt.genes` | transcript models (`all`, `longest`, `collapse`) from a DataFrame, a GTF/parquet/pickle path or a UCSC genome name (`"hg38"`, downloaded and cached on first use) |
 
-## Other front-ends
+## Geometry layer
 
-`pygt.geometry` computes what a track contains (signal steps, gene parts, label-aware
-rows, axis units) without a matplotlib `Axes`; screen-dependent choices take the
-resolution as an argument. The tracks above are built on it. It is public API for
-packages that draw the same tracks another way, such as plotnine geoms. See the
-[geometry reference](https://vmindel.github.io/pygenomic_tracks/api/geometry/).
+`pygt.geometry` computes what a track contains (signal steps, gene parts, link midpoints,
+logo stacks, label-aware rows, axis units) without a matplotlib `Axes`; screen-dependent
+choices take the resolution as an argument. The matplotlib tracks above are built on it.
+See the [geometry reference](https://vmindel.github.io/pygenomic_tracks/api/geometry/).
 
 ## Install
 

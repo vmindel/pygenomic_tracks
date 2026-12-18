@@ -90,3 +90,16 @@ def test_check_table_one_based_warning(tmp_path):
     df.to_csv(p, sep="\t", index=False)
     out = _run(p, "--region", "chr1:0-1000")
     assert "1-based" in out.stdout
+
+    # 0-based odd-width motifs at mixed even/odd positions should NOT trigger 1-based warning
+    motifs = pd.DataFrame({"chrom": "chr1", "start": [10, 41, 82, 125], "end": [21, 52, 93, 136]})
+    p2 = tmp_path / "motifs.tsv"
+    motifs.to_csv(p2, sep="\t", index=False)
+    out2 = _run(p2, "--region", "chr1:0-1000")
+    assert out2.returncode == 0 and "1-based" not in out2.stdout
+
+    # Non-numeric start/end reports ERROR cleanly without crashing
+    bad = tmp_path / "bad.tsv"
+    bad.write_text("chrom\tstart\tend\nchr1\tabc\t100\n")
+    out3 = _run(bad, "--region", "chr1:0-100")
+    assert out3.returncode == 1 and "non-numeric" in out3.stdout
